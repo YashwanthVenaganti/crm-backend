@@ -1,0 +1,101 @@
+const PIPELINE_OUTCOME = Object.freeze({
+  OPEN: "open",
+  WON: "won",
+  LOST: "lost",
+});
+
+const DEFAULT_PIPELINE_STAGES = Object.freeze([
+  {
+    name: "New",
+    key: "new",
+    position: 1,
+    color: "#011B36",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Assigned",
+    key: "assigned",
+    position: 2,
+    color: "#007CFF",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Contacted",
+    key: "contacted",
+    position: 3,
+    color: "#439EFF",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Qualified",
+    key: "qualified",
+    position: 4,
+    color: "#94C8FF",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Meeting/Demo",
+    key: "meeting_demo",
+    position: 5,
+    color: "#DCEBFF",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Proposal Sent",
+    key: "proposal_sent",
+    position: 6,
+    color: "#F0F6FE",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Negotiation",
+    key: "negotiation",
+    position: 7,
+    color: "#FFF0DA",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Decision Pending",
+    key: "decision_pending",
+    position: 8,
+    color: "#FEF3C7",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "On Hold",
+    key: "on_hold",
+    position: 9,
+    color: "#FFE4E6",
+    isClosed: false,
+    outcome: "open",
+  },
+  {
+    name: "Closed Won",
+    key: "closed_won",
+    position: 10,
+    color: "#E3FBE8",
+    isClosed: true,
+    outcome: "won",
+  },
+  {
+    name: "Closed Lost",
+    key: "closed_lost",
+    position: 11,
+    color: "#FFDADA",
+    isClosed: true,
+    outcome: "lost",
+  },
+]);
+
+module.exports = {
+  PIPELINE_OUTCOME,
+  DEFAULT_PIPELINE_STAGES,
+};
