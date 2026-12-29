@@ -1,4 +1,6 @@
+
 const { Sequelize } = require("sequelize");
+const pg = require("pg");
 const env = require("./env");
 
 const sequelize = new Sequelize(
@@ -7,8 +9,11 @@ const sequelize = new Sequelize(
   env.DB_PASSWORD,
   {
     host: env.DB_HOST,
-    port: env.DB_PORT,
+    port: Number(env.DB_PORT || 5432),
     dialect: "postgres",
+
+    // Explicit PostgreSQL driver
+    dialectModule: pg,
 
     logging:
       env.NODE_ENV === "development"
@@ -22,22 +27,21 @@ const sequelize = new Sequelize(
     },
 
     pool: {
-      max: 10,
+      max: 5,
       min: 0,
       acquire: 30000,
       idle: 10000,
     },
 
-    dialectOptions:
-      env.NODE_ENV === "production"
-        ? {
-            // Configure SSL according to your database provider.
-            ssl: {
+    dialectOptions: {
+      ssl:
+        env.NODE_ENV === "production"
+          ? {
               require: true,
-              rejectUnauthorized: true,
-            },
-          }
-        : {},
+              rejectUnauthorized: false,
+            }
+          : false,
+    },
   }
 );
 
@@ -45,9 +49,15 @@ const connectDatabase = async () => {
   try {
     await sequelize.authenticate();
 
-    console.log("PostgreSQL database connected successfully.");
+    console.log(
+      "PostgreSQL database connected successfully."
+    );
   } catch (error) {
-    console.error("Database connection failed:", error.message);
+    console.error(
+      "Database connection failed:",
+      error.message
+    );
+
     throw error;
   }
 };
