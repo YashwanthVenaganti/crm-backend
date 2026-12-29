@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const {
   Role,
   Permission,
@@ -9,10 +10,17 @@ const {
 const { PAGINATION } = require("../constants");
 
 const createRole = async (data) => {
+  const trimmedName = data.name?.trim();
+  if (trimmedName?.toLowerCase() === "super admin") {
+    const error = new Error("Super Admin role cannot be created.");
+    error.statusCode = 403;
+    throw error;
+  }
+
   const existingRole = await Role.findOne({
     where: {
       companyId: data.companyId,
-      name: data.name,
+      name: { [Op.iLike]: trimmedName },
     },
   });
 
@@ -24,7 +32,11 @@ const createRole = async (data) => {
     throw error;
   }
 
-  return Role.create(data);
+  return Role.create({
+    ...data,
+    name: trimmedName,
+    isSystemRole: false,
+  });
 };
 
 const getAllRoles = async (companyId, query = {}) => {
@@ -141,11 +153,19 @@ const updateRole = async (id, companyId, data) => {
     throw error;
   }
 
-  if (data.name && data.name !== role.name) {
+  if (data.name && data.name.trim() !== role.name) {
+    const trimmedName = data.name.trim();
+    if (trimmedName.toLowerCase() === "super admin") {
+      const error = new Error("Role cannot be renamed to Super Admin.");
+      error.statusCode = 403;
+      throw error;
+    }
+
     const duplicate = await Role.findOne({
       where: {
         companyId,
-        name: data.name,
+        id: { [Op.ne]: id },
+        name: { [Op.iLike]: trimmedName },
       },
     });
 
@@ -158,7 +178,13 @@ const updateRole = async (id, companyId, data) => {
     }
   }
 
-  await role.update(data);
+  const updatePayload = { ...data };
+  delete updatePayload.isSystemRole;
+  if (updatePayload.name) {
+    updatePayload.name = updatePayload.name.trim();
+  }
+
+  await role.update(updatePayload);
 
   return role;
 };

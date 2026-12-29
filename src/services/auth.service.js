@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const sendEmail = require("../utils/sendEmail");
 
+const { Op } = require("sequelize");
 const {
   User,
   Company,
@@ -13,6 +14,13 @@ const {
   AuditLog,
   sequelize,
 } = require("../models");
+
+const SUPER_ADMIN_ROLE_WHERE = {
+  [Op.or]: [
+    { isSystemRole: true },
+    { name: { [Op.iLike]: "super admin" } },
+  ],
+};
 
 const {
   AUTH,
@@ -44,7 +52,7 @@ const generateToken = (user, sessionId) => {
 };
 
 exports.checkSuperAdminExists = async () => {
-  const existing = await Role.findOne({ where: { name: "Super Admin" } });
+  const existing = await Role.findOne({ where: SUPER_ADMIN_ROLE_WHERE });
   return { exists: Boolean(existing) };
 };
 
@@ -59,7 +67,7 @@ exports.register = async ({
   userAgent,
 }) => {
   const existingSuperAdmin = await Role.findOne({
-    where: { name: "Super Admin" },
+    where: SUPER_ADMIN_ROLE_WHERE,
   });
   if (existingSuperAdmin) {
     throw Object.assign(
@@ -85,6 +93,22 @@ exports.register = async ({
   const hashedPassword = await bcrypt.hash(password, 10);
 
   const { user, role } = await sequelize.transaction(async (transaction) => {
+    // Serialize concurrent Super Admin registration attempts across requests
+    await sequelize.query("SELECT pg_advisory_xact_lock(987654321)", {
+      transaction,
+    });
+
+    const lockedSuperAdmin = await Role.findOne({
+      where: SUPER_ADMIN_ROLE_WHERE,
+      transaction,
+    });
+    if (lockedSuperAdmin) {
+      throw Object.assign(
+        new Error("Super Admin is already registered. Please log in."),
+        { statusCode: 403 }
+      );
+    }
+
     const company = await Company.create(
       {
         name: companyName.trim(),

@@ -22,6 +22,37 @@ const SAFE_USER_ATTRIBUTES = {
   exclude: ["password"],
 };
 
+const isSuperAdminRole = (role) =>
+  Boolean(
+    role &&
+      (role.isSystemRole ||
+        role.name?.trim().toLowerCase() === "super admin")
+  );
+
+const findExistingSuperAdminUser = async (companyId, excludeUserId = null) => {
+  const where = { companyId };
+  if (excludeUserId) {
+    where.id = { [Op.ne]: excludeUserId };
+  }
+
+  return User.findOne({
+    where,
+    include: [
+      {
+        model: Role,
+        as: "role",
+        where: {
+          [Op.or]: [
+            { isSystemRole: true },
+            { name: { [Op.iLike]: "super admin" } },
+          ],
+        },
+        required: true,
+      },
+    ],
+  });
+};
+
 const validateUserReferences = async (data, companyId) => {
   if (data.roleId) {
     const role = await Role.findOne({
@@ -37,6 +68,20 @@ const validateUserReferences = async (data, companyId) => {
       );
       error.statusCode = 400;
       throw error;
+    }
+
+    if (isSuperAdminRole(role)) {
+      const existingSuperAdmin = await findExistingSuperAdminUser(
+        companyId,
+        data.id || null
+      );
+      if (existingSuperAdmin) {
+        const error = new Error(
+          "Super Admin already exists and cannot be created twice."
+        );
+        error.statusCode = 403;
+        throw error;
+      }
     }
   }
 
@@ -326,6 +371,16 @@ const updateUser = async (id, companyId, data) => {
   // Password changes must use the dedicated password workflow.
   if (updatedData.password !== undefined) {
     delete updatedData.password;
+  }
+
+  if (
+    isSuperAdminRole(user.role) &&
+    updatedData.roleId &&
+    updatedData.roleId !== user.roleId
+  ) {
+    const error = new Error("Super Admin role cannot be changed.");
+    error.statusCode = 403;
+    throw error;
   }
 
   // Email must remain unique within this company.
